@@ -1,0 +1,49 @@
+name: Test The Drop Date Browser
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install browser
+        run: |
+          pip install playwright
+          playwright install --with-deps chromium
+
+      - name: Test The Drop Date
+        run: |
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              page = browser.new_page()
+              response = page.goto(
+                  "https://thedropdate.com/releases?brand=nike",
+                  wait_until="domcontentloaded",
+                  timeout=60000
+              )
+
+              print("HTTP status:", response.status)
+
+              if response.status >= 400:
+                  raise RuntimeError("Website refused access")
+
+              page.locator("a[href*='/sneakers/']").first.wait_for(
+                  timeout=30000
+              )
+
+              print("Page title:", page.title())
+              print("Product links:",
+                    page.locator("a[href*='/sneakers/']").count())
+
+              browser.close()
+          PY
